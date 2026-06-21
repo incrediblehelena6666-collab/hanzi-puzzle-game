@@ -1,0 +1,2202 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>汉字拼图 - 国际中文课堂互动游戏</title>
+  <style>
+    :root {
+      --board: #183f2e;
+      --board-2: #21523d;
+      --chalk: #fff8e8;
+      --cream: #fff3cf;
+      --cream-2: #f8deb0;
+      --wood: #9b6338;
+      --wood-dark: #5d341d;
+      --teal: #1fb9b4;
+      --teal-dark: #0d7f7b;
+      --orange: #f6a736;
+      --orange-dark: #bf7510;
+      --coral: #ef755d;
+      --blue: #287f9f;
+      --ink: #173126;
+      --muted: #6b715e;
+      --danger: #d64d3f;
+      --success: #18a46f;
+      --shadow: 0 16px 34px rgba(10, 25, 18, .28);
+      --soft-shadow: 0 9px 18px rgba(23, 49, 38, .18);
+      --radius: 8px;
+      --piece-size: clamp(86px, 8.2vw, 124px);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--chalk);
+      font-family: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", Arial, sans-serif;
+      background:
+        radial-gradient(circle at 18% 22%, rgba(255,255,255,.08), transparent 24%),
+        radial-gradient(circle at 88% 78%, rgba(255,255,255,.06), transparent 20%),
+        linear-gradient(135deg, #17222a, #263542 48%, #17222a);
+      overflow: auto;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      opacity: .18;
+      pointer-events: none;
+      background-image:
+        linear-gradient(90deg, rgba(255,255,255,.08) 1px, transparent 1px),
+        linear-gradient(rgba(255,255,255,.06) 1px, transparent 1px);
+      background-size: 42px 42px;
+      transform: rotate(-4deg) scale(1.2);
+    }
+
+    button, select {
+      font: inherit;
+    }
+
+    button {
+      border: 0;
+      cursor: pointer;
+      transition: transform .16s ease, box-shadow .16s ease, background .16s ease, opacity .16s ease;
+    }
+
+    button:active { transform: translateY(2px); }
+    button:disabled { cursor: not-allowed; opacity: .52; transform: none; }
+
+    .app {
+      position: relative;
+      min-height: 100vh;
+      height: 100vh;
+      height: 100dvh;
+      padding: clamp(8px, 1.2vw, 18px);
+    }
+
+    .screen {
+      display: none;
+      height: 100%;
+      min-height: 0;
+    }
+
+    .screen.active {
+      display: block;
+      animation: screenIn .32s ease both;
+    }
+
+    @keyframes screenIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .board-shell {
+      height: 100%;
+      border: clamp(6px, .8vw, 10px) solid var(--wood);
+      border-color: #b77844 #704322 #5e371f #c3844b;
+      border-radius: 10px;
+      background:
+        radial-gradient(circle at 24% 24%, rgba(255,255,255,.08), transparent 23%),
+        radial-gradient(circle at 78% 64%, rgba(255,255,255,.05), transparent 28%),
+        repeating-linear-gradient(12deg, rgba(255,255,255,.03), rgba(255,255,255,.03) 1px, transparent 1px, transparent 8px),
+        linear-gradient(135deg, var(--board-2), var(--board));
+      box-shadow: var(--shadow), inset 0 0 52px rgba(0,0,0,.22);
+      overflow: hidden;
+      position: relative;
+    }
+
+    .board-shell::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='180' viewBox='0 0 420 180'%3E%3Cg fill='none' stroke='%23ffffff' stroke-opacity='.13' stroke-width='3'%3E%3Cpath d='M22 88h56m-28-28v56M130 38l40 72 40-72M250 132c32-68 84-68 116 0M42 142c42-20 76-18 102 6'/%3E%3Ccircle cx='335' cy='58' r='22'/%3E%3Cpath d='M308 58h54M335 31v54'/%3E%3C/g%3E%3C/svg%3E");
+      background-size: 420px 180px;
+      opacity: .28;
+    }
+
+    .start-layout, .mode-layout, .hsk-layout, .setup-layout, .result-layout, .leaderboard-layout {
+      position: relative;
+      z-index: 1;
+      height: 100%;
+      display: grid;
+      align-items: center;
+      justify-items: center;
+      padding: clamp(28px, 5vw, 64px);
+      text-align: center;
+    }
+
+    .hero-card {
+      width: min(980px, 92%);
+      display: grid;
+      gap: 26px;
+      justify-items: center;
+    }
+
+    .puzzle-logo {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      filter: drop-shadow(0 18px 18px rgba(0,0,0,.22));
+    }
+
+    .logo-piece {
+      width: clamp(150px, 16vw, 230px);
+      height: clamp(108px, 11vw, 154px);
+      display: grid;
+      place-items: center;
+      background: var(--orange);
+      color: #09392f;
+      font-family: "STKaiti", "KaiTi", serif;
+      font-size: clamp(56px, 7vw, 98px);
+      border: 5px solid var(--orange-dark);
+      margin-left: -5px;
+      position: relative;
+      box-shadow: 0 10px 0 rgba(93,52,29,.22);
+    }
+
+    .logo-piece:nth-child(1) { background: #25c4c7; border-color: #09858b; }
+    .logo-piece:nth-child(2) { background: #ffd979; border-color: #cc9936; }
+    .logo-piece:nth-child(3) { background: #ffb15e; border-color: #c2762a; }
+    .logo-piece:nth-child(4) { background: #ff7b62; border-color: #bb4e3e; }
+
+    .logo-piece::before, .logo-piece::after {
+      content: "";
+      position: absolute;
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      background: inherit;
+      border: 5px solid currentColor;
+      border-color: inherit;
+    }
+
+    .logo-piece::before { top: -31px; left: calc(50% - 21px); }
+    .logo-piece::after { right: -31px; top: calc(50% - 21px); }
+
+    h1, h2, h3, p { margin: 0; }
+
+    .title-xl {
+      font-family: "STKaiti", "KaiTi", "Noto Serif SC", serif;
+      font-size: clamp(64px, 8vw, 118px);
+      line-height: .96;
+      letter-spacing: 0;
+      text-shadow: 0 4px 0 rgba(0,0,0,.2);
+    }
+
+    .subtitle {
+      font-size: clamp(20px, 2.1vw, 32px);
+      line-height: 1.45;
+      color: rgba(255,248,232,.88);
+      max-width: 840px;
+    }
+
+    .primary-row, .choice-grid, .hsk-grid, .button-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 16px;
+    }
+
+    .btn {
+      min-height: 58px;
+      padding: 14px 24px;
+      border-radius: var(--radius);
+      color: #143125;
+      background: var(--cream);
+      font-size: clamp(18px, 1.45vw, 24px);
+      font-weight: 800;
+      box-shadow: 0 7px 0 rgba(93,52,29,.34), var(--soft-shadow);
+      border: 2px solid rgba(255,255,255,.55);
+    }
+
+    .btn:hover { transform: translateY(-2px); box-shadow: 0 9px 0 rgba(93,52,29,.3), var(--shadow); }
+    .btn.primary { background: var(--orange); color: #1f2515; }
+    .btn.teal { background: var(--teal); color: #082f2d; }
+    .btn.coral { background: var(--coral); color: #fff8e8; }
+    .btn.ghost { background: rgba(255,248,232,.12); color: var(--chalk); border-color: rgba(255,248,232,.34); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
+
+    .choice-card, .setup-card, .result-card, .rank-card {
+      width: min(460px, 92vw);
+      min-height: 260px;
+      display: grid;
+      align-content: center;
+      gap: 18px;
+      padding: 30px;
+      border-radius: var(--radius);
+      background: rgba(255,243,207,.95);
+      color: var(--ink);
+      border: 3px solid rgba(255,255,255,.65);
+      box-shadow: var(--shadow);
+      text-align: left;
+    }
+
+    .choice-card h2, .setup-card h2, .result-card h2, .rank-card h2 {
+      font-size: clamp(28px, 3vw, 42px);
+      color: var(--ink);
+    }
+
+    .choice-card p, .setup-card p, .result-card p, .rank-card p {
+      color: #586052;
+      font-size: 20px;
+      line-height: 1.45;
+    }
+
+    .hsk-grid {
+      max-width: 900px;
+    }
+
+    .hsk-button {
+      width: 150px;
+      height: 104px;
+      border-radius: var(--radius);
+      background: rgba(255,243,207,.95);
+      color: var(--ink);
+      display: grid;
+      place-items: center;
+      font-size: 32px;
+      font-weight: 900;
+      border: 3px solid rgba(255,255,255,.55);
+      box-shadow: var(--soft-shadow);
+    }
+
+    .hsk-button small {
+      display: block;
+      font-size: 16px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .setup-controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+      margin: 8px 0 12px;
+    }
+
+    .field {
+      display: grid;
+      gap: 8px;
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--ink);
+    }
+
+    .field select {
+      width: 100%;
+      border: 2px solid #d5b46d;
+      border-radius: var(--radius);
+      background: #fffaf0;
+      color: var(--ink);
+      font-size: 22px;
+      padding: 12px 14px;
+      outline: none;
+    }
+
+    .game-layout {
+      position: relative;
+      z-index: 1;
+      height: 100%;
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      gap: clamp(8px, 1vw, 12px);
+      padding: clamp(10px, 1.2vw, 16px);
+    }
+
+    .topbar {
+      display: grid;
+      grid-template-columns: minmax(210px, 1fr) auto minmax(260px, 1fr);
+      gap: 16px;
+      align-items: center;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .brand-mark {
+      width: clamp(38px, 3.4vw, 50px);
+      height: clamp(38px, 3.4vw, 50px);
+      flex: 0 0 auto;
+      background: var(--orange);
+      border: 4px solid var(--orange-dark);
+      color: var(--ink);
+      display: grid;
+      place-items: center;
+      border-radius: 8px;
+      font-family: "STKaiti", "KaiTi", serif;
+      font-size: clamp(22px, 2vw, 30px);
+      box-shadow: 0 5px 0 rgba(0,0,0,.18);
+    }
+
+    .brand h1 {
+      font-size: clamp(24px, 2.2vw, 36px);
+      font-family: "STKaiti", "KaiTi", serif;
+      line-height: 1;
+      white-space: nowrap;
+    }
+
+    .status-pills {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 34px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: rgba(255,248,232,.14);
+      border: 1px solid rgba(255,248,232,.28);
+      color: var(--chalk);
+      font-size: clamp(14px, 1.1vw, 16px);
+      font-weight: 800;
+    }
+
+    .top-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
+    .mini-btn {
+      min-height: 42px;
+      padding: 8px 14px;
+      border-radius: var(--radius);
+      background: rgba(255,248,232,.13);
+      color: var(--chalk);
+      border: 1px solid rgba(255,248,232,.3);
+      font-size: 16px;
+      font-weight: 800;
+    }
+
+    .main-stage {
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(178px, .58fr) minmax(390px, 1.7fr) minmax(188px, .62fr);
+      gap: clamp(8px, 1vw, 12px);
+    }
+
+    .panel {
+      border-radius: var(--radius);
+      background: rgba(255,243,207,.94);
+      color: var(--ink);
+      border: 2px solid rgba(255,255,255,.55);
+      box-shadow: var(--soft-shadow);
+      min-width: 0;
+      min-height: 0;
+    }
+
+    .info-panel {
+      display: grid;
+      grid-template-rows: auto auto minmax(0, 1fr) auto;
+      gap: 10px;
+      padding: 12px;
+      overflow: hidden;
+    }
+
+    .target-card {
+      text-align: center;
+      padding: 10px 8px;
+      border-radius: var(--radius);
+      background: linear-gradient(180deg, #fff8e6, #f9dfaa);
+      border: 2px solid #d6a54d;
+    }
+
+    .target-char {
+      font-family: "STKaiti", "KaiTi", "Noto Serif SC", serif;
+      font-size: clamp(62px, 6vw, 96px);
+      line-height: .92;
+      color: var(--ink);
+    }
+
+    .target-char.hidden-answer,
+    .tianzige .ref-char.hidden-answer {
+      color: rgba(23,49,38,.22);
+      -webkit-text-stroke: 2px rgba(23,49,38,.2);
+      font-family: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", Arial, sans-serif;
+      font-size: clamp(54px, 5vw, 78px);
+      font-weight: 1000;
+    }
+
+    .target-pinyin {
+      margin-top: 5px;
+      font-size: clamp(18px, 1.7vw, 25px);
+      font-weight: 900;
+      color: var(--teal-dark);
+    }
+
+    .meaning {
+      font-size: clamp(15px, 1.2vw, 18px);
+      line-height: 1.38;
+      color: #4e5a4b;
+      font-weight: 700;
+    }
+
+    .meta-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .meta-item {
+      border-radius: var(--radius);
+      background: rgba(33,82,61,.09);
+      border: 1px solid rgba(33,82,61,.14);
+      padding: 8px;
+      font-size: 14px;
+      font-weight: 800;
+    }
+
+    .meta-item span {
+      display: block;
+      margin-top: 4px;
+      color: var(--blue);
+      font-size: 17px;
+    }
+
+    .reference-box {
+      min-height: 0;
+      display: grid;
+      align-content: center;
+      justify-items: center;
+      gap: 10px;
+    }
+
+    .tianzige {
+      width: min(100%, 205px, 28vh);
+      aspect-ratio: 1;
+      position: relative;
+      display: grid;
+      place-items: center;
+      color: rgba(255,255,255,.95);
+      background:
+        linear-gradient(90deg, transparent calc(50% - 1px), rgba(255,255,255,.92) calc(50% - 1px), rgba(255,255,255,.92) calc(50% + 1px), transparent calc(50% + 1px)),
+        linear-gradient(0deg, transparent calc(50% - 1px), rgba(255,255,255,.92) calc(50% - 1px), rgba(255,255,255,.92) calc(50% + 1px), transparent calc(50% + 1px)),
+        linear-gradient(45deg, transparent calc(50% - 1px), rgba(255,255,255,.7) calc(50% - 1px), rgba(255,255,255,.7) calc(50% + 1px), transparent calc(50% + 1px)),
+        linear-gradient(-45deg, transparent calc(50% - 1px), rgba(255,255,255,.7) calc(50% - 1px), rgba(255,255,255,.7) calc(50% + 1px), transparent calc(50% + 1px)),
+        rgba(24,63,46,.96);
+      border: 4px solid rgba(255,255,255,.9);
+      box-shadow: inset 0 0 28px rgba(0,0,0,.16);
+    }
+
+    .tianzige .ref-char {
+      font-family: "STKaiti", "KaiTi", serif;
+      font-size: clamp(80px, 8vw, 128px);
+      line-height: 1;
+      text-shadow: 0 4px 0 rgba(0,0,0,.22);
+    }
+
+    .hint-panel {
+      min-height: 68px;
+      border-radius: var(--radius);
+      background: #fffaf0;
+      border: 1px dashed #ca9b45;
+      padding: 12px;
+      color: #405142;
+      font-size: clamp(14px, 1.1vw, 16px);
+      line-height: 1.4;
+    }
+
+    .puzzle-panel {
+      position: relative;
+      overflow: hidden;
+      display: grid;
+      grid-template-rows: auto 1fr;
+      padding: 12px;
+      background:
+        radial-gradient(circle at 40% 22%, rgba(255,255,255,.08), transparent 24%),
+        linear-gradient(180deg, rgba(255,243,207,.95), rgba(255,232,180,.93));
+    }
+
+    .round-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 8px;
+      color: var(--ink);
+    }
+
+    .round-title h2 {
+      font-size: clamp(24px, 2.5vw, 36px);
+      line-height: 1.1;
+    }
+
+    .round-title span {
+      font-size: clamp(14px, 1.1vw, 17px);
+      font-weight: 900;
+      color: var(--blue);
+    }
+
+    .work-area {
+      min-height: 0;
+      position: relative;
+      display: grid;
+      grid-template-columns: 1fr minmax(210px, 30%);
+      gap: 14px;
+      align-items: stretch;
+    }
+
+    .drop-board {
+      position: relative;
+      align-self: center;
+      justify-self: center;
+      width: min(44vh, 100%);
+      max-width: 520px;
+      aspect-ratio: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: 1fr 1fr;
+      padding: 10px;
+      background:
+        linear-gradient(90deg, transparent calc(50% - 1px), rgba(255,255,255,.92) calc(50% - 1px), rgba(255,255,255,.92) calc(50% + 1px), transparent calc(50% + 1px)),
+        linear-gradient(0deg, transparent calc(50% - 1px), rgba(255,255,255,.92) calc(50% - 1px), rgba(255,255,255,.92) calc(50% + 1px), transparent calc(50% + 1px)),
+        linear-gradient(45deg, transparent calc(50% - 1px), rgba(255,255,255,.62) calc(50% - 1px), rgba(255,255,255,.62) calc(50% + 1px), transparent calc(50% + 1px)),
+        linear-gradient(-45deg, transparent calc(50% - 1px), rgba(255,255,255,.62) calc(50% - 1px), rgba(255,255,255,.62) calc(50% + 1px), transparent calc(50% + 1px)),
+        linear-gradient(180deg, #214d3a, #163a2b);
+      border: 5px solid rgba(255,255,255,.9);
+      box-shadow: inset 0 0 40px rgba(0,0,0,.25), 0 18px 22px rgba(30,32,20,.16);
+    }
+
+    .outline-char {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      font-family: "STKaiti", "KaiTi", serif;
+      font-size: min(39vw, 43vh);
+      color: rgba(255,255,255,0);
+      -webkit-text-stroke: 2px rgba(255,248,232,.0);
+      pointer-events: none;
+      transition: color .25s ease, -webkit-text-stroke .25s ease;
+    }
+
+    .drop-board.show-outline .outline-char {
+      color: rgba(255,248,232,.11);
+      -webkit-text-stroke: 2px rgba(255,248,232,.28);
+    }
+
+    .drop-board.solved .outline-char {
+      color: rgba(255,248,232,.96);
+      -webkit-text-stroke: 0 transparent;
+      text-shadow: 0 8px 0 rgba(0,0,0,.24);
+      z-index: 8;
+      background: rgba(24,63,46,.68);
+    }
+
+    .slot {
+      position: relative;
+      border: 2px dashed rgba(255,248,232,.38);
+      display: grid;
+      place-items: center;
+      overflow: visible;
+    }
+
+    .slot.over {
+      background: rgba(31,185,180,.18);
+      border-color: #7ff0eb;
+    }
+
+    .pieces-tray {
+      position: relative;
+      min-width: 190px;
+      border-radius: var(--radius);
+      padding: 10px;
+      background: rgba(255,250,240,.76);
+      border: 2px dashed rgba(191,117,16,.45);
+      display: grid;
+      align-content: start;
+      grid-template-columns: repeat(2, minmax(68px, 1fr));
+      gap: 10px;
+      overflow: auto;
+    }
+
+    .tray-title {
+      grid-column: 1 / -1;
+      color: #6a4b18;
+      font-size: 18px;
+      font-weight: 900;
+      text-align: center;
+    }
+
+    .piece {
+      --piece-bg: var(--orange);
+      --piece-border: var(--orange-dark);
+      width: min(100%, var(--piece-size));
+      aspect-ratio: 1;
+      justify-self: center;
+      position: relative;
+      cursor: grab;
+      touch-action: none;
+      border-radius: 7px;
+      background: var(--piece-bg);
+      border: 4px solid var(--piece-border);
+      box-shadow: 0 8px 0 rgba(120,72,12,.22), 0 13px 20px rgba(0,0,0,.18);
+      overflow: visible;
+      user-select: none;
+      display: grid;
+      place-items: center;
+    }
+
+    .piece:active { cursor: grabbing; }
+    .piece.placed { width: 100%; height: 100%; box-shadow: none; cursor: default; border-width: 3px; }
+    .piece.hidden { visibility: hidden; }
+
+    .piece::before,
+    .piece::after {
+      content: "";
+      position: absolute;
+      width: 31%;
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background: var(--piece-bg);
+      border: 4px solid var(--piece-border);
+      z-index: 0;
+    }
+
+    .piece::before { top: -18%; left: 34%; }
+    .piece::after { right: -18%; top: 35%; }
+    .piece.cut::before { background: rgba(255,250,240,.76); box-shadow: inset 0 0 0 4px var(--piece-border); }
+    .piece.cut::after { background: rgba(255,250,240,.76); box-shadow: inset 0 0 0 4px var(--piece-border); }
+    .slot .piece::before, .slot .piece::after { display: none; }
+
+    .piece-window {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      border-radius: 4px;
+      z-index: 1;
+    }
+
+    .piece-svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      overflow: hidden;
+    }
+
+    .piece-glyph {
+      font-family: "STKaiti", "KaiTi", "Noto Serif SC", serif;
+      font-size: 172px;
+      font-weight: 900;
+      fill: #fffdf7;
+      stroke: rgba(0,0,0,.2);
+      stroke-width: 2px;
+      paint-order: stroke fill;
+      filter: drop-shadow(0 6px 0 rgba(0,0,0,.22));
+    }
+
+    .piece-label {
+      position: absolute;
+      right: 6px;
+      bottom: 4px;
+      z-index: 2;
+      font-size: 15px;
+      font-weight: 900;
+      color: rgba(20,49,37,.74);
+      background: rgba(255,255,255,.58);
+      padding: 2px 6px;
+      border-radius: 999px;
+    }
+
+    .tools-panel {
+      padding: 10px;
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      gap: 8px;
+      overflow: hidden;
+    }
+
+    .turn-card {
+      border-radius: var(--radius);
+      background: #fffaf0;
+      border: 2px solid #dbb361;
+      padding: 8px;
+      text-align: center;
+    }
+
+    .turn-card strong {
+      display: block;
+      font-size: clamp(13px, 1vw, 16px);
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .turn-card span {
+      font-size: clamp(18px, 1.7vw, 25px);
+      font-weight: 900;
+      color: var(--teal-dark);
+    }
+
+    .tool-buttons {
+      display: grid;
+      align-content: start;
+      gap: 7px;
+    }
+
+    .tool-btn {
+      min-height: clamp(42px, 4.6vh, 54px);
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: var(--radius);
+      background: #fff8e6;
+      color: var(--ink);
+      border: 2px solid rgba(33,82,61,.14);
+      box-shadow: 0 5px 0 rgba(33,82,61,.12);
+      font-size: clamp(15px, 1.15vw, 18px);
+      font-weight: 900;
+      text-align: left;
+    }
+
+    .tool-btn:hover { transform: translateY(-2px); }
+    .tool-btn svg { width: 21px; height: 21px; flex: 0 0 auto; color: var(--teal-dark); }
+    .tool-btn.next { background: var(--teal); }
+    .tool-btn.reset { background: #ffe0b3; }
+
+    .score-strip {
+      display: grid;
+      grid-template-columns: minmax(250px, 1fr) auto;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .scoreboard {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      overflow-x: auto;
+      padding: 2px 0;
+    }
+
+    .score-chip {
+      min-width: 96px;
+      border-radius: var(--radius);
+      background: rgba(255,248,232,.95);
+      color: var(--ink);
+      padding: 7px 10px;
+      border: 3px solid transparent;
+      box-shadow: 0 5px 0 rgba(0,0,0,.12);
+      font-size: 14px;
+      font-weight: 900;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .score-chip.active {
+      border-color: var(--orange);
+      background: #fff4ca;
+    }
+
+    .score-chip b {
+      font-size: 19px;
+      color: var(--teal-dark);
+    }
+
+    .progress-box {
+      min-width: 250px;
+      border-radius: var(--radius);
+      padding: 8px 12px;
+      background: rgba(255,248,232,.13);
+      border: 1px solid rgba(255,248,232,.28);
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--chalk);
+      text-align: right;
+    }
+
+    .feedback {
+      position: absolute;
+      left: 50%;
+      top: 12%;
+      transform: translateX(-50%);
+      z-index: 20;
+      pointer-events: none;
+      min-width: 210px;
+      padding: 16px 24px;
+      border-radius: var(--radius);
+      background: var(--success);
+      color: white;
+      font-size: clamp(27px, 3vw, 46px);
+      font-weight: 1000;
+      text-align: center;
+      box-shadow: var(--shadow);
+      opacity: 0;
+    }
+
+    .feedback.show {
+      animation: popFeedback 1.08s ease both;
+    }
+
+    .feedback.bad { background: var(--danger); }
+
+    @keyframes popFeedback {
+      0% { opacity: 0; transform: translate(-50%, 20px) scale(.86); }
+      18% { opacity: 1; transform: translate(-50%, 0) scale(1.06); }
+      75% { opacity: 1; transform: translate(-50%, -10px) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -34px) scale(.96); }
+    }
+
+    .result-grid {
+      width: min(1000px, 94vw);
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      margin: 18px 0;
+    }
+
+    .result-stat {
+      border-radius: var(--radius);
+      background: rgba(255,248,232,.95);
+      color: var(--ink);
+      padding: 20px;
+      box-shadow: var(--soft-shadow);
+    }
+
+    .result-stat strong {
+      display: block;
+      font-size: 18px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .result-stat span {
+      font-size: clamp(34px, 4vw, 56px);
+      font-weight: 1000;
+      color: var(--teal-dark);
+    }
+
+    .stars {
+      font-size: clamp(45px, 5vw, 76px);
+      color: var(--orange);
+      text-shadow: 0 4px 0 rgba(0,0,0,.2);
+      letter-spacing: 0;
+    }
+
+    .leader-list {
+      width: min(780px, 92vw);
+      display: grid;
+      gap: 12px;
+      margin: 20px 0;
+    }
+
+    .rank-row {
+      display: grid;
+      grid-template-columns: 70px 1fr 110px;
+      gap: 12px;
+      align-items: center;
+      padding: 14px 18px;
+      border-radius: var(--radius);
+      background: rgba(255,248,232,.95);
+      color: var(--ink);
+      box-shadow: var(--soft-shadow);
+      font-size: clamp(22px, 2.2vw, 34px);
+      font-weight: 900;
+    }
+
+    .rank-row:first-child {
+      background: #ffd979;
+      border: 3px solid #fff2b2;
+    }
+
+    .drag-ghost {
+      position: fixed;
+      z-index: 1000;
+      pointer-events: none;
+      width: var(--piece-size);
+      height: var(--piece-size);
+      opacity: .88;
+      transform: translate(-50%, -50%) scale(1.02);
+    }
+
+    .stroke-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 2000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 26px;
+      background: rgba(0,0,0,.72);
+    }
+
+    .stroke-overlay.active { display: flex; }
+
+    .stroke-modal {
+      width: min(860px, 94vw);
+      border-radius: var(--radius);
+      background: #050505;
+      border: 4px solid #2b2b2b;
+      color: #fff8e8;
+      box-shadow: 0 28px 70px rgba(0,0,0,.55);
+      overflow: hidden;
+    }
+
+    .stroke-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 16px 18px;
+      background: #111;
+      border-bottom: 1px solid #333;
+    }
+
+    .stroke-head h2 {
+      font-size: clamp(24px, 2.5vw, 36px);
+    }
+
+    .stroke-close {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: #2b2b2b;
+      color: white;
+      font-size: 28px;
+      font-weight: 900;
+    }
+
+    .stroke-stage {
+      display: grid;
+      grid-template-columns: minmax(280px, 1fr) minmax(220px, .6fr);
+      gap: 20px;
+      padding: 22px;
+      align-items: center;
+    }
+
+    .stroke-canvas {
+      width: min(520px, 100%);
+      aspect-ratio: 1;
+      justify-self: center;
+      background: #000;
+      border: 3px solid #333;
+      border-radius: var(--radius);
+    }
+
+    .stroke-info {
+      display: grid;
+      gap: 14px;
+      align-content: center;
+    }
+
+    .stroke-info strong {
+      color: #ff4c42;
+      font-size: clamp(40px, 5vw, 70px);
+      line-height: 1;
+    }
+
+    .stroke-info span {
+      color: #fff8e8;
+      font-size: clamp(22px, 2.2vw, 32px);
+      font-weight: 900;
+    }
+
+    .stroke-info p {
+      color: rgba(255,248,232,.72);
+      font-size: 18px;
+      line-height: 1.45;
+    }
+
+    .active-real-stroke {
+      filter: drop-shadow(0 0 18px rgba(255,48,40,.72));
+      animation: strokePulse .82s ease both;
+    }
+
+    @keyframes strokePulse {
+      0% { opacity: .28; transform: scale(.995); transform-origin: center; }
+      35% { opacity: 1; transform: scale(1.006); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+
+    @media (max-width: 1100px) {
+      .app { height: auto; min-height: 100vh; }
+      .screen { min-height: 760px; height: auto; }
+      .main-stage { grid-template-columns: 1fr; }
+      .info-panel { grid-template-columns: 1fr 1fr; grid-template-rows: auto; }
+      .reference-box { grid-column: span 1; }
+      .hint-panel { grid-column: 1 / -1; }
+      .tools-panel { grid-template-columns: 1fr 2fr; grid-template-rows: auto; }
+      .tool-buttons { grid-template-columns: repeat(3, 1fr); }
+      .topbar { grid-template-columns: 1fr; justify-items: center; }
+      .top-actions { justify-content: center; }
+      .score-strip { grid-template-columns: 1fr; }
+      .progress-box { text-align: left; }
+      .work-area { grid-template-columns: 1fr; }
+      .pieces-tray { grid-template-columns: repeat(4, 1fr); }
+    }
+
+    @media (max-width: 720px) {
+      .app { padding: 10px; }
+      .board-shell { border-width: 8px; }
+      .screen { min-height: 920px; }
+      .puzzle-logo { transform: scale(.72); }
+      .choice-grid, .result-grid { grid-template-columns: 1fr; display: grid; }
+      .setup-controls { grid-template-columns: 1fr; }
+      .info-panel, .tools-panel { grid-template-columns: 1fr; }
+      .tool-buttons { grid-template-columns: 1fr; }
+      .pieces-tray { grid-template-columns: repeat(2, 1fr); }
+      .score-chip { min-width: 112px; }
+      .rank-row { grid-template-columns: 48px 1fr 76px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <section id="startScreen" class="screen active">
+      <div class="board-shell start-layout">
+        <div class="hero-card">
+          <div class="puzzle-logo" aria-hidden="true">
+            <div class="logo-piece">汉</div>
+            <div class="logo-piece">字</div>
+            <div class="logo-piece">拼</div>
+            <div class="logo-piece">图</div>
+          </div>
+          <h1 class="title-xl">汉字拼图</h1>
+          <p class="subtitle">把散落的汉字碎片拖回田字格。适合投屏、小组轮流上台、单人闯关练习。</p>
+          <div class="primary-row">
+            <button class="btn primary" data-go="modeScreen">开始游戏</button>
+            <button class="btn ghost" id="quickDemoBtn">快速课堂示范</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="modeScreen" class="screen">
+      <div class="board-shell mode-layout">
+        <div class="hero-card">
+          <h1 class="title-xl">选择模式</h1>
+          <div class="choice-grid">
+            <button class="choice-card" data-mode="solo">
+              <h2>单人闯关</h2>
+              <p>连续完成汉字拼图，系统记录用时、正确率和星级评价。</p>
+            </button>
+            <button class="choice-card" data-mode="battle">
+              <h2>小组对战</h2>
+              <p>2-6个小组轮流拖拽，自动加减分，最后生成排行榜。</p>
+            </button>
+          </div>
+          <button class="btn ghost" data-go="startScreen">返回首页</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="hskScreen" class="screen">
+      <div class="board-shell hsk-layout">
+        <div class="hero-card">
+          <h1 class="title-xl">选择 HSK 等级</h1>
+          <div class="hsk-grid" id="hskButtons"></div>
+          <div class="button-row">
+            <button class="btn ghost" data-go="modeScreen">返回模式</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="setupScreen" class="screen">
+      <div class="board-shell setup-layout">
+        <div class="setup-card">
+          <h2>小组设置</h2>
+          <p>教师可在这里设置小组数量和每组题数。默认轮流上台拖拽。</p>
+          <div class="setup-controls">
+            <label class="field">
+              小组数量
+              <select id="groupCountSelect"></select>
+            </label>
+            <label class="field">
+              每组题数
+              <select id="roundsSelect"></select>
+            </label>
+          </div>
+          <div class="button-row">
+            <button class="btn primary" id="startBattleBtn">进入对战</button>
+            <button class="btn ghost" data-go="hskScreen">返回</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="gameScreen" class="screen">
+      <div class="board-shell game-layout">
+        <div class="topbar">
+          <div class="brand">
+            <div class="brand-mark">拼</div>
+            <h1>汉字拼图</h1>
+          </div>
+          <div class="status-pills">
+            <span class="pill" id="modePill">单人闯关</span>
+            <span class="pill" id="hskPill">HSK 1</span>
+            <span class="pill" id="timerPill">00:00</span>
+            <span class="pill" id="accuracyPill">正确率 100%</span>
+          </div>
+          <div class="top-actions">
+            <button class="mini-btn" data-go="modeScreen">换模式</button>
+            <button class="mini-btn" id="finishBtn">结束</button>
+          </div>
+        </div>
+
+        <main class="main-stage">
+          <aside class="panel info-panel">
+            <div class="target-card">
+              <div class="target-char hidden-answer" id="targetChar">?</div>
+              <div class="target-pinyin" id="targetPinyin">点击提示获取线索</div>
+              <p class="meaning" id="targetMeaning">完成拼图前隐藏答案</p>
+            </div>
+            <div class="meta-grid">
+              <div class="meta-item">HSK<span id="metaHsk">1</span></div>
+              <div class="meta-item">难度<span id="metaDifficulty">1</span></div>
+            </div>
+            <div class="reference-box">
+              <div class="tianzige" aria-label="田字格参考区">
+                <span class="ref-char hidden-answer" id="refChar">?</span>
+              </div>
+            </div>
+            <div class="hint-panel" id="hintPanel">提示会逐步显示：拼音、偏旁、部件含义、半透明轮廓。</div>
+          </aside>
+
+          <section class="panel puzzle-panel">
+            <div class="round-title">
+              <h2 id="roundTitle">第 1 题：拖动碎片到正确位置</h2>
+              <span id="roundSub">拖到正确位置即可得分</span>
+            </div>
+            <div class="work-area">
+              <div class="drop-board" id="dropBoard" aria-label="拼图操作区">
+                <div class="outline-char" id="outlineChar"></div>
+                <div class="slot" data-slot="0" aria-label="左上碎片位置"></div>
+                <div class="slot" data-slot="1" aria-label="右上碎片位置"></div>
+                <div class="slot" data-slot="2" aria-label="左下碎片位置"></div>
+                <div class="slot" data-slot="3" aria-label="右下碎片位置"></div>
+              </div>
+              <div class="pieces-tray" id="piecesTray" aria-label="碎片区">
+                <div class="tray-title">碎片区</div>
+              </div>
+            </div>
+            <div class="feedback" id="feedback">正确！+1</div>
+          </section>
+
+          <aside class="panel tools-panel">
+            <div class="turn-card">
+              <strong>当前操作</strong>
+              <span id="turnLabel">学生</span>
+            </div>
+            <div class="tool-buttons">
+              <button class="tool-btn" id="speakBtn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+                听发音
+              </button>
+              <button class="tool-btn" id="readBtn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 18v3"/><rect x="8" y="3" width="8" height="12" rx="4"/><path d="M5 11a7 7 0 0 0 14 0"/></svg>
+                跟读练习
+              </button>
+              <button class="tool-btn" id="strokeBtn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20c4-9 9-14 16-16"/><path d="m14 4 6 0 0 6"/><path d="M5 15h8"/></svg>
+                显示笔顺
+              </button>
+              <button class="tool-btn" id="hintBtn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M8.5 14a6 6 0 1 1 7 0c-.9.8-1.5 1.7-1.5 3h-4c0-1.3-.6-2.2-1.5-3Z"/></svg>
+                显示提示
+              </button>
+              <button class="tool-btn next" id="nextBtn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+                下一题
+              </button>
+              <button class="tool-btn reset" id="resetBtn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 3v6h6"/></svg>
+                重置本题
+              </button>
+            </div>
+            <button class="btn coral" id="showAnswerBtn">教师显示答案</button>
+          </aside>
+        </main>
+
+        <footer class="score-strip">
+          <div class="scoreboard" id="scoreboard"></div>
+          <div class="progress-box" id="progressBox">进度 1 / 6</div>
+        </footer>
+      </div>
+    </section>
+
+    <div class="stroke-overlay" id="strokeOverlay" aria-hidden="true">
+      <div class="stroke-modal" role="dialog" aria-modal="true" aria-labelledby="strokeTitle">
+        <div class="stroke-head">
+          <h2 id="strokeTitle">笔顺演示</h2>
+          <button class="stroke-close" id="strokeCloseBtn" aria-label="关闭笔顺演示">×</button>
+        </div>
+        <div class="stroke-stage">
+          <svg class="stroke-canvas" id="strokeCanvas" viewBox="0 0 220 220" aria-label="黑底红色笔顺演示"></svg>
+          <div class="stroke-info">
+            <strong id="strokeStepLabel">第 1 笔</strong>
+            <span id="strokeNameLabel">横</span>
+            <p>黑色底板上会按顺序用红色显示笔画。若需要完全贴合字形的专业笔顺数据，可后续接入 Hanzi Writer 离线数据。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <section id="resultScreen" class="screen">
+      <div class="board-shell result-layout">
+        <div class="hero-card">
+          <h1 class="title-xl">闯关完成</h1>
+          <div class="stars" id="stars">★★★</div>
+          <div class="result-grid">
+            <div class="result-stat"><strong>用时</strong><span id="resultTime">00:00</span></div>
+            <div class="result-stat"><strong>正确率</strong><span id="resultAccuracy">100%</span></div>
+            <div class="result-stat"><strong>得分</strong><span id="resultScore">0</span></div>
+          </div>
+          <div class="button-row">
+            <button class="btn primary" id="playAgainBtn">再玩一次</button>
+            <button class="btn teal" data-go="hskScreen">换等级</button>
+            <button class="btn ghost" data-go="startScreen">回首页</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="leaderboardScreen" class="screen">
+      <div class="board-shell leaderboard-layout">
+        <div class="hero-card">
+          <h1 class="title-xl">小组排行榜</h1>
+          <div class="leader-list" id="leaderList"></div>
+          <div class="button-row">
+            <button class="btn primary" id="newBattleBtn">再来一局</button>
+            <button class="btn teal" data-go="hskScreen">换等级</button>
+            <button class="btn ghost" data-go="startScreen">回首页</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    /*
+      =========================
+      教师可修改区域
+      =========================
+
+      1. 修改汉字题库：
+         在 CHARACTER_BANK 中新增对象即可。
+         必填字段：char、pinyin、meaning、cnMeaning、components、radical、hsk、difficulty、strokeOrder。
+         可选字段：strokePaths，格式与 Hanzi Writer Data / Make Me a Hanzi 的 strokes 数组一致。
+         pieces 默认按四宫格拆分；如果未来要做更多碎片，可扩展 createPieces()。
+
+      2. 修改分数规则：
+         在 SCORE_RULES 中改 correct、wrong、hintPenalty 等数值。
+
+      3. 修改小组数量：
+         DEFAULT_GROUP_COUNT 是默认小组数量；页面中也可设置 2-6 组。
+
+      4. 修改语音播放：
+         在 SPEECH_SETTINGS 中设置 lang、rate、pitch、volume。
+         当前使用浏览器 SpeechSynthesis，可离线运行但发音质量取决于电脑系统语音包。
+         跟读练习已预留 startReadPractice()，可接入 Web Speech API 或第三方语音识别。
+    */
+
+    const CHARACTER_BANK = [
+      {
+        char: "杯",
+        pinyin: "bēi",
+        meaning: "cup",
+        cnMeaning: "杯子",
+        components: ["木：和树木、材料有关", "不：表示读音线索"],
+        radical: "木字旁",
+        hsk: 1,
+        difficulty: 1,
+        strokeOrder: "横、竖、撇、点、横、撇、竖、点"
+      },
+      {
+        char: "字",
+        pinyin: "zì",
+        meaning: "character / word",
+        cnMeaning: "文字",
+        components: ["宀：房屋、覆盖", "子：孩子，也作部件"],
+        radical: "子",
+        hsk: 1,
+        difficulty: 1,
+        strokeOrder: "点、点、横钩、横撇、竖钩、横"
+      },
+      {
+        char: "图",
+        pinyin: "tú",
+        meaning: "picture / map",
+        cnMeaning: "图画",
+        components: ["囗：围起来的范围", "冬：里面的部件"],
+        radical: "囗",
+        hsk: 1,
+        difficulty: 2,
+        strokeOrder: "竖、横折、撇、横撇、捺、点、点、横"
+      },
+      {
+        char: "明",
+        pinyin: "míng",
+        meaning: "bright",
+        cnMeaning: "明亮",
+        components: ["日：太阳", "月：月亮"],
+        radical: "日",
+        hsk: 1,
+        difficulty: 2,
+        strokeOrder: "竖、横折、横、横、撇、横折钩、横、横"
+      },
+      {
+        char: "好",
+        pinyin: "hǎo",
+        meaning: "good",
+        cnMeaning: "好、很好",
+        components: ["女：女字旁", "子：孩子"],
+        radical: "女字旁",
+        hsk: 1,
+        difficulty: 1,
+        strokeOrder: "撇点、撇、横、横撇、竖钩、横"
+      },
+      {
+        char: "休",
+        pinyin: "xiū",
+        meaning: "rest",
+        cnMeaning: "休息",
+        components: ["亻：人", "木：树木"],
+        radical: "单人旁",
+        hsk: 2,
+        difficulty: 2,
+        strokeOrder: "撇、竖、横、竖、撇、捺"
+      },
+      {
+        char: "林",
+        pinyin: "lín",
+        meaning: "woods",
+        cnMeaning: "树林",
+        components: ["木：一棵树", "木：另一棵树"],
+        radical: "木",
+        hsk: 2,
+        difficulty: 2,
+        strokeOrder: "横、竖、撇、点、横、竖、撇、捺"
+      },
+      {
+        char: "问",
+        pinyin: "wèn",
+        meaning: "ask",
+        cnMeaning: "提问",
+        components: ["门：门字框", "口：开口说话"],
+        radical: "门",
+        hsk: 2,
+        difficulty: 2,
+        strokeOrder: "点、竖、横折钩、竖、横折、横"
+      },
+      {
+        char: "语",
+        pinyin: "yǔ",
+        meaning: "language",
+        cnMeaning: "语言",
+        components: ["讠：语言、说话", "吾：读音线索"],
+        radical: "言字旁",
+        hsk: 3,
+        difficulty: 3,
+        strokeOrder: "点、横折提、横、竖、横折、横、竖、横折、横"
+      },
+      {
+        char: "课",
+        pinyin: "kè",
+        meaning: "lesson",
+        cnMeaning: "上课",
+        components: ["讠：说话、语言", "果：部件"],
+        radical: "言字旁",
+        hsk: 3,
+        difficulty: 3,
+        strokeOrder: "点、横折提、竖、横折、横、横、横、竖、撇、捺"
+      }
+    ];
+
+    // 真实笔顺路径数据：来自 Hanzi Writer Data / Make Me a Hanzi 的 strokes 数组格式。
+    // 如果你新增汉字，并希望“显示笔顺”是真实字形，请把对应汉字的 strokes 数组加入这里，
+    // 或者直接在 CHARACTER_BANK 的某个字对象中添加 strokePaths: [...]
+    const REAL_STROKE_DATA = {
+      "杯": [
+            "M 333 521 Q 423 545 428 549 Q 435 556 431 565 Q 424 575 396 582 Q 351 591 334 573 L 288 557 Q 147 524 112 520 Q 78 513 103 498 Q 143 474 197 490 Q 233 499 272 506 L 333 521 Z",
+            "M 331 443 Q 332 480 333 521 L 334 573 Q 334 693 354 764 Q 370 788 343 808 Q 327 820 298 837 Q 274 855 253 839 Q 249 833 254 818 Q 287 770 287 693 Q 287 626 288 557 L 284 422 Q 280 230 264 161 Q 246 86 271 30 Q 278 12 286 9 Q 293 2 300 11 Q 307 15 318 36 Q 328 61 327 93 Q 326 133 331 420 L 331 443 Z",
+            "M 272 506 Q 215 365 54 165 Q 50 155 60 154 Q 66 153 75 162 Q 202 265 284 422 C 342 530 284 534 272 506 Z",
+            "M 331 420 Q 337 414 349 405 Q 377 383 406 355 Q 416 345 429 346 Q 438 346 441 357 Q 445 367 438 391 Q 429 422 345 442 Q 335 445 331 443 C 310 440 310 440 331 420 Z",
+            "M 685 623 Q 755 636 866 641 Q 914 641 921 651 Q 925 663 909 675 Q 851 709 790 689 Q 610 647 470 621 Q 451 618 466 603 Q 494 578 532 588 Q 581 604 637 615 L 685 623 Z",
+            "M 650 448 Q 708 553 715 562 Q 722 574 714 588 Q 699 612 685 623 C 664 644 632 645 637 615 Q 649 576 610 486 L 591 447 Q 524 317 382 169 Q 375 163 375 156 Q 375 152 381 152 Q 412 156 490 233 Q 491 236 494 238 Q 557 304 614 391 L 650 448 Z",
+            "M 614 391 Q 623 342 612 194 Q 606 142 594 87 Q 584 42 618 -9 Q 619 -9 621 -12 Q 639 -28 651 -1 Q 666 39 665 86 Q 658 339 665 396 Q 672 423 663 434 Q 656 441 650 448 L 610 486 Q 606 489 601 491 Q 591 492 587 486 Q 581 473 591 447 L 614 391 Z",
+            "M 744 325 Q 810 273 890 196 Q 908 177 924 172 Q 934 171 941 183 Q 953 198 937 243 Q 919 298 743 357 Q 733 363 732 349 Q 732 334 744 325 Z"
+      ],
+      "字": [
+            "M 467 799 Q 497 777 529 750 Q 545 737 564 739 Q 576 740 580 756 Q 584 774 571 807 Q 556 841 457 853 Q 438 854 432 852 Q 426 846 429 832 Q 435 819 467 799 Z",
+            "M 277 656 Q 277 677 254 696 Q 236 712 233 686 Q 237 656 194 602 Q 149 554 165 507 Q 166 498 171 491 Q 184 464 206 491 Q 221 512 268 623 L 277 656 Z",
+            "M 268 623 Q 289 611 326 619 Q 476 665 705 681 Q 730 684 741 681 Q 759 668 756 661 Q 756 657 725 583 Q 718 570 725 565 Q 732 561 749 573 Q 804 613 850 627 Q 887 640 887 649 Q 886 659 812 712 Q 788 730 707 714 Q 503 690 373 668 Q 324 661 277 656 C 247 653 239 632 268 623 Z",
+            "M 518 399 Q 642 495 669 501 Q 688 508 683 524 Q 680 540 614 578 Q 595 588 572 580 Q 511 558 418 532 Q 393 525 335 527 Q 311 528 319 508 Q 326 495 346 483 Q 377 467 411 486 Q 433 493 546 534 Q 559 538 571 532 Q 584 525 578 511 Q 545 465 508 409 C 491 384 494 381 518 399 Z",
+            "M 551 333 Q 536 381 518 399 L 508 409 Q 498 419 487 424 Q 477 431 471 423 Q 467 419 474 405 Q 490 371 500 328 L 507 289 Q 525 120 490 66 Q 489 65 487 62 Q 478 58 377 89 Q 367 92 360 88 Q 354 87 370 74 Q 437 19 475 -30 Q 493 -49 511 -40 Q 535 -27 553 27 Q 578 120 558 293 L 551 333 Z",
+            "M 558 293 Q 718 311 889 296 Q 911 293 918 301 Q 925 314 914 325 Q 886 352 844 371 Q 831 377 806 369 Q 737 356 667 346 Q 600 340 551 333 L 500 328 Q 491 331 308 309 Q 241 299 139 298 Q 126 299 124 288 Q 123 276 141 262 Q 157 250 187 238 Q 197 234 214 242 Q 230 246 303 259 Q 393 280 507 289 L 558 293 Z"
+      ],
+      "图": [
+            "M 259 728 Q 253 734 226 748 Q 214 754 201 749 Q 192 743 199 729 Q 223 641 225 606 Q 224 602 225 597 Q 234 347 195 173 Q 168 83 198 36 Q 202 30 208 22 Q 218 7 232 21 Q 242 36 246 52 L 251 92 Q 255 128 256 179 Q 272 645 277 675 Q 278 679 278 684 C 281 714 281 714 259 728 Z",
+            "M 720 71 Q 745 41 768 -4 Q 778 -26 793 -26 Q 806 -25 814 -4 Q 845 47 823 240 Q 799 663 823 694 Q 824 698 829 702 Q 839 717 839 725 Q 838 738 805 760 Q 745 799 703 784 Q 684 781 652 775 Q 502 760 323 731 Q 290 727 259 728 C 229 727 249 678 278 684 Q 287 685 302 689 Q 315 693 437 713 Q 588 735 703 742 Q 728 743 734 731 Q 758 703 760 370 L 760 353 Q 764 205 766 166 Q 770 117 759 98 Q 755 85 749 85 L 748 85 C 734 58 708 88 720 71 Z",
+            "M 465 590 Q 466 591 468 594 Q 484 619 498 629 Q 505 636 503 647 Q 500 657 480 676 Q 461 692 447 693 Q 432 692 437 675 Q 455 630 311 463 Q 302 456 300 451 Q 297 444 308 444 Q 329 447 406 523 L 418 536 Q 431 551 446 568 L 465 590 Z",
+            "M 543 450 Q 573 487 605 535 Q 620 557 641 570 Q 654 574 654 583 Q 655 593 632 608 Q 604 627 593 629 Q 584 629 574 622 Q 520 603 465 590 C 436 583 417 575 446 568 Q 473 555 542 582 Q 558 586 564 581 Q 568 577 551 542 Q 535 506 506 472 L 488 450 Q 406 363 282 319 Q 275 316 274 312 Q 275 308 281 308 Q 398 305 519 424 L 543 450 Z",
+            "M 760 370 Q 721 383 673 395 Q 628 407 543 450 L 506 472 Q 487 485 466 500 Q 435 524 418 536 C 394 554 384 543 406 523 Q 446 486 488 450 L 519 424 Q 616 340 650 337 Q 696 337 760 353 C 789 360 789 361 760 370 Z",
+            "M 479 345 Q 534 287 556 285 Q 568 284 572 300 Q 573 310 564 327 Q 554 343 532 350 Q 498 366 482 368 Q 475 369 474 359 Q 473 352 479 345 Z",
+            "M 474 222 Q 504 192 534 156 Q 544 143 558 143 Q 568 142 573 153 Q 579 165 574 192 Q 571 214 541 233 Q 469 270 456 267 Q 452 264 451 253 Q 454 243 474 222 Z",
+            "M 246 52 Q 253 52 260 52 Q 408 73 720 71 C 750 71 758 71 748 85 Q 744 95 719 116 Q 701 129 666 124 Q 437 94 251 92 C 221 92 216 51 246 52 Z"
+      ],
+      "明": [
+            "M 191 698 Q 190 699 189 700 Q 161 721 144 713 Q 137 709 143 696 Q 144 687 149 678 Q 177 630 156 403 Q 132 315 168 267 L 170 265 Q 180 252 191 265 Q 198 277 205 323 L 206 358 Q 206 425 207 493 L 208 524 Q 209 641 212 651 Q 213 663 212 670 C 212 683 212 683 191 698 Z",
+            "M 322 335 Q 346 304 363 275 Q 370 259 381 260 Q 396 261 410 290 Q 426 324 423 366 Q 416 460 412 634 Q 411 662 426 681 Q 433 691 426 701 Q 410 719 363 740 Q 347 747 333 740 Q 291 719 191 698 C 162 692 182 665 212 670 Q 227 671 247 677 Q 343 696 351 691 Q 375 670 359 376 Q 358 373 358 369 Q 357 363 354 360 C 346 331 304 359 322 335 Z",
+            "M 207 493 Q 268 502 312 511 Q 334 515 326 528 Q 314 543 288 545 Q 248 548 208 524 C 182 509 177 489 207 493 Z",
+            "M 205 323 Q 211 323 219 324 Q 253 331 322 335 C 352 337 376 340 354 360 Q 347 367 334 375 Q 318 385 287 376 Q 244 366 206 358 C 177 352 175 322 205 323 Z",
+            "M 586 396 Q 586 400 587 403 Q 597 469 602 551 L 604 581 Q 610 711 613 724 C 616 753 616 753 608 757 Q 604 761 599 763 Q 550 788 535 785 Q 514 781 531 759 Q 568 690 545 442 Q 538 340 484 220 Q 444 127 324 16 Q 309 3 306 -4 Q 305 -11 316 -10 Q 362 -10 454 91 Q 553 203 581 369 L 586 396 Z",
+            "M 613 724 Q 617 727 625 728 Q 682 740 737 753 Q 759 757 764 746 Q 782 701 789 376 Q 790 115 778 95 Q 774 88 754 93 Q 720 103 684 114 Q 663 121 664 111 Q 731 54 769 13 Q 782 -8 799 -12 Q 809 -16 818 -6 Q 860 52 858 103 Q 842 311 834 648 Q 831 709 846 736 Q 858 757 845 768 Q 823 787 783 802 Q 764 809 747 801 Q 693 771 608 757 C 579 751 584 717 613 724 Z",
+            "M 602 551 Q 626 545 732 566 Q 748 570 751 572 Q 758 579 755 586 Q 748 596 723 602 Q 705 605 637 587 Q 619 586 604 581 C 575 572 572 556 602 551 Z",
+            "M 581 369 Q 608 360 733 381 Q 752 385 755 388 Q 762 395 759 402 Q 752 412 727 418 Q 702 424 676 414 Q 654 407 631 402 Q 609 398 586 396 C 556 393 552 376 581 369 Z"
+      ],
+      "好": [
+            "M 330 202 Q 361 175 399 134 Q 415 119 424 118 Q 433 118 439 128 Q 446 138 442 170 Q 435 206 361 247 L 319 270 Q 292 286 258 304 Q 237 314 240 335 Q 261 393 281 453 L 293 492 Q 317 568 337 644 Q 347 690 366 715 Q 379 737 373 750 Q 360 769 313 797 Q 294 810 276 801 Q 263 794 273 778 Q 303 733 247 486 L 236 442 Q 218 373 195 336 Q 185 314 206 296 Q 254 268 294 233 L 330 202 Z",
+            "M 294 233 Q 287 226 281 217 Q 250 180 196 143 Q 183 134 165 124 Q 149 114 133 104 Q 120 95 131 92 Q 212 86 327 199 Q 328 200 330 202 L 361 247 Q 406 322 421 385 Q 449 488 463 510 Q 473 526 458 537 Q 416 576 387 569 Q 374 565 378 550 Q 387 531 387 507 L 385 481 Q 384 469 382 455 Q 375 376 319 270 L 294 233 Z",
+            "M 387 507 Q 341 501 293 492 L 247 486 Q 183 479 115 468 Q 94 465 61 471 Q 48 471 45 462 Q 41 450 49 441 Q 68 422 96 400 Q 106 396 118 402 Q 190 436 236 442 L 281 453 Q 320 463 362 474 Q 372 478 385 481 C 414 489 417 511 387 507 Z",
+            "M 671 521 Q 788 635 822 648 Q 843 655 835 672 Q 831 688 760 725 Q 739 735 716 725 Q 661 703 575 676 Q 553 669 498 669 Q 473 669 482 648 Q 491 635 511 623 Q 544 605 578 627 Q 597 636 691 676 Q 706 682 719 673 Q 732 664 726 649 Q 693 595 655 531 C 640 505 649 500 671 521 Z",
+            "M 717 430 Q 702 497 671 521 L 655 531 Q 648 535 640 538 Q 618 547 608 540 Q 595 533 608 519 Q 645 491 653 444 Q 656 434 659 421 L 668 384 Q 701 204 658 103 Q 643 76 607 83 Q 576 89 548 94 Q 536 97 542 85 Q 546 78 564 65 Q 604 31 618 5 Q 628 -14 645 -11 Q 660 -10 687 17 Q 775 107 726 391 L 717 430 Z",
+            "M 726 391 Q 783 397 947 397 Q 966 398 971 406 Q 977 416 960 430 Q 909 467 848 454 Q 793 445 717 430 L 659 421 Q 562 409 452 393 Q 431 392 447 375 Q 460 362 478 357 Q 497 351 514 356 Q 586 375 668 384 L 726 391 Z"
+      ],
+      "休": [
+            "M 246 517 Q 280 566 318 628 Q 343 677 368 701 Q 378 713 372 727 Q 368 740 338 763 Q 310 782 289 782 Q 270 779 279 756 Q 294 725 282 697 Q 222 543 63 344 Q 53 334 50 327 Q 46 315 61 318 Q 100 328 218 479 L 246 517 Z",
+            "M 218 479 Q 236 443 236 367 Q 235 351 235 331 Q 234 222 202 111 Q 192 66 226 15 Q 227 15 229 12 Q 247 -4 259 23 Q 274 63 273 110 Q 279 377 289 436 Q 296 463 287 474 Q 248 516 246 517 C 225 538 207 507 218 479 Z",
+            "M 613 510 Q 680 523 754 534 Q 820 547 829 555 Q 839 562 835 572 Q 828 585 798 593 Q 768 600 737 590 Q 676 571 613 556 L 570 546 Q 485 531 387 525 Q 350 521 376 502 Q 419 475 475 487 Q 509 493 546 499 L 613 510 Z",
+            "M 612 495 Q 612 502 613 510 L 613 556 Q 613 680 631 748 Q 646 773 620 792 Q 604 804 574 821 Q 550 837 529 822 Q 525 816 531 801 Q 565 752 566 701 Q 567 628 570 546 L 568 418 Q 565 193 556 140 Q 534 40 551 -4 Q 554 -11 559 -22 Q 566 -40 574 -43 Q 581 -50 588 -42 Q 615 -18 614 41 Q 613 87 612 442 L 612 495 Z",
+            "M 546 499 Q 495 334 305 147 Q 295 134 304 133 Q 325 127 405 194 Q 474 255 568 418 C 628 521 556 530 546 499 Z",
+            "M 612 442 Q 679 324 768 197 Q 786 175 817 172 Q 926 165 960 167 Q 970 168 972 173 Q 973 179 959 187 Q 826 250 778 298 Q 703 376 612 495 C 594 519 597 468 612 442 Z"
+      ],
+      "林": [
+            "M 326 494 Q 431 521 435 525 Q 444 532 439 541 Q 432 551 404 559 Q 362 565 328 545 L 283 531 Q 178 507 117 500 Q 81 494 107 478 Q 144 457 226 474 Q 244 478 265 481 L 326 494 Z",
+            "M 324 419 Q 324 455 326 494 L 328 545 Q 328 654 349 726 Q 364 751 334 771 Q 319 783 294 797 Q 272 815 251 799 Q 247 795 252 779 Q 282 734 283 661 Q 283 597 283 531 L 279 401 Q 270 212 270 210 Q 263 170 251 129 Q 239 86 265 30 Q 271 12 279 9 Q 285 2 292 10 Q 320 34 319 90 Q 318 127 323 393 L 324 419 Z",
+            "M 265 481 Q 210 346 58 149 Q 54 139 64 138 Q 88 138 193 265 Q 239 320 279 401 C 332 506 277 509 265 481 Z",
+            "M 323 393 Q 378 338 399 336 Q 411 336 416 353 Q 417 365 407 383 Q 397 398 374 405 Q 340 418 324 419 C 294 422 302 414 323 393 Z",
+            "M 659 526 Q 834 574 840 577 Q 849 587 844 595 Q 835 608 804 614 Q 771 620 739 606 Q 699 591 659 577 L 613 563 Q 553 550 489 540 Q 450 533 479 515 Q 524 491 587 509 Q 590 510 598 511 L 659 526 Z",
+            "M 658 483 Q 658 505 659 526 L 659 577 Q 659 688 680 761 Q 693 788 668 806 Q 652 818 621 837 Q 596 855 575 838 Q 569 834 576 817 Q 610 768 611 716 Q 612 646 613 563 L 611 432 Q 608 204 593 136 Q 572 49 592 7 Q 593 0 598 -9 Q 605 -28 613 -31 Q 620 -38 628 -29 Q 635 -25 646 -3 Q 656 22 656 56 Q 655 101 657 437 L 658 483 Z",
+            "M 598 511 Q 570 444 532 383 Q 487 313 383 185 Q 377 175 388 174 Q 394 173 403 181 Q 530 283 611 432 C 667 533 610 539 598 511 Z",
+            "M 657 437 Q 718 332 797 220 Q 813 199 844 198 Q 947 195 981 199 Q 991 200 992 205 Q 993 209 980 218 Q 829 296 770 360 Q 716 415 658 483 C 638 506 642 463 657 437 Z"
+      ],
+      "问": [
+            "M 313 760 Q 338 729 365 698 Q 386 679 405 677 Q 421 676 429 697 Q 432 713 421 737 Q 409 756 381 768 Q 338 789 319 792 Q 309 795 307 781 Q 304 771 313 760 Z",
+            "M 189 661 Q 244 529 205 243 Q 198 197 182 149 Q 163 86 202 42 Q 215 26 227 42 Q 261 84 263 251 Q 263 539 276 625 Q 279 646 260 657 Q 233 679 203 688 Q 191 689 184 680 Q 180 673 189 661 Z",
+            "M 518 742 Q 502 742 506 732 Q 513 719 536 709 Q 551 700 574 706 Q 766 761 786 732 Q 796 716 802 657 Q 820 416 807 143 Q 806 103 791 91 Q 772 78 678 103 Q 660 104 662 95 Q 663 88 677 82 Q 759 33 804 -7 Q 826 -28 840 -24 Q 853 -21 864 9 Q 880 57 877 126 Q 856 508 858 651 Q 859 691 871 715 Q 883 737 872 749 Q 862 765 813 789 Q 791 801 728 780 Q 599 750 518 742 Z",
+            "M 412 483 Q 399 487 371 493 Q 358 497 355 491 Q 348 485 357 468 Q 385 405 403 303 Q 406 273 423 252 Q 442 230 447 245 Q 453 261 451 286 L 447 320 Q 431 420 429 451 C 427 479 427 479 412 483 Z",
+            "M 648 346 Q 672 433 705 458 Q 721 477 707 495 Q 638 552 580 523 Q 508 499 412 483 C 382 478 400 445 429 451 L 585 482 Q 603 486 610 479 Q 620 470 618 450 Q 611 395 598 349 C 590 320 640 317 648 346 Z",
+            "M 451 286 Q 455 286 463 287 Q 527 300 663 310 Q 673 311 675 320 Q 675 327 648 346 C 633 357 627 356 598 349 Q 514 330 447 320 C 417 315 421 284 451 286 Z"
+      ],
+      "语": [
+            "M 260 732 Q 291 708 323 680 Q 339 667 356 668 Q 368 669 373 684 Q 377 700 365 733 Q 355 763 252 784 Q 234 787 228 783 Q 222 779 225 765 Q 229 752 260 732 Z",
+            "M 130 472 Q 81 457 54 455 Q 41 456 37 449 Q 33 440 44 433 Q 66 418 82 416 Q 91 413 167 444 Q 239 478 249 471 Q 259 464 253 437 Q 253 400 251 361 Q 250 252 219 151 Q 203 121 244 70 Q 254 58 264 65 Q 273 72 283 95 Q 320 143 400 224 Q 413 234 410 242 Q 409 251 398 241 Q 361 219 323 192 Q 275 153 284 211 Q 284 275 306 430 Q 310 454 332 477 Q 344 487 335 499 Q 325 515 286 532 Q 274 539 258 528 Q 176 486 130 472 Z",
+            "M 618 690 Q 807 726 814 731 Q 824 738 819 748 Q 812 760 782 768 Q 755 774 649 743 Q 573 728 499 721 Q 462 717 488 698 Q 521 679 572 681 L 618 690 Z",
+            "M 626 573 Q 627 580 629 585 Q 635 610 653 649 Q 657 658 643 673 Q 630 683 618 690 C 592 706 561 709 572 681 Q 585 653 581 611 Q 578 589 576 562 L 571 528 Q 561 461 546 385 C 540 356 578 361 584 390 Q 600 466 618 536 L 626 573 Z",
+            "M 749 416 Q 773 503 806 528 Q 822 546 808 563 Q 739 620 677 589 Q 650 580 626 573 L 576 562 Q 530 553 480 547 Q 464 546 466 537 Q 469 530 486 523 Q 510 513 543 523 Q 556 526 571 528 L 618 536 Q 705 555 714 547 Q 724 537 722 518 Q 712 457 697 407 C 689 378 741 387 749 416 Z",
+            "M 546 385 Q 458 375 364 361 Q 343 360 359 343 Q 372 330 390 324 Q 409 320 426 324 Q 610 372 919 373 Q 938 373 943 382 Q 949 392 932 406 Q 875 448 804 427 Q 779 423 749 416 L 697 407 Q 664 403 629 397 Q 607 394 584 390 L 546 385 Z",
+            "M 517 260 Q 505 267 472 274 Q 459 278 455 272 Q 448 266 457 249 Q 485 180 499 69 Q 502 35 519 13 Q 538 -11 543 5 Q 550 23 549 52 L 544 91 Q 531 191 528 226 C 525 256 525 256 517 260 Z",
+            "M 776 121 Q 798 208 835 236 Q 851 255 837 274 Q 758 334 703 303 Q 625 276 517 260 C 487 255 498 221 528 226 Q 538 227 554 232 Q 633 247 708 261 Q 727 265 736 257 Q 752 241 723 123 C 716 94 768 92 776 121 Z",
+            "M 549 52 Q 556 52 565 53 Q 638 68 797 78 Q 810 79 811 89 Q 812 98 778 121 Q 777 122 776 121 L 723 123 Q 623 101 544 91 C 514 87 519 51 549 52 Z"
+      ],
+      "课": [
+            "M 258 719 Q 286 692 317 661 Q 330 646 348 647 Q 358 647 365 661 Q 369 676 362 708 Q 353 741 255 769 Q 239 773 232 771 Q 226 767 228 754 Q 231 742 258 719 Z",
+            "M 149 474 Q 100 458 73 455 Q 60 455 57 448 Q 53 439 64 432 Q 86 419 102 417 Q 118 413 218 464 Q 243 477 252 469 Q 262 463 257 438 Q 250 263 220 168 Q 199 138 245 87 Q 255 74 265 81 Q 272 88 284 111 Q 320 159 397 240 Q 409 250 406 258 Q 405 265 394 257 Q 357 235 322 208 Q 277 172 286 227 Q 286 285 309 430 Q 313 454 335 476 Q 347 486 338 499 Q 328 515 289 531 Q 279 538 261 527 Q 189 487 149 474 Z",
+            "M 458 720 Q 448 724 426 729 Q 414 732 411 727 Q 404 721 412 706 Q 442 636 456 524 Q 459 490 477 467 Q 493 446 499 461 Q 500 468 502 479 L 502 511 Q 501 523 500 535 Q 481 653 477 688 C 474 715 474 715 458 720 Z",
+            "M 701 506 Q 717 481 732 473 Q 742 464 759 486 Q 775 511 810 649 Q 820 680 844 705 Q 857 717 846 732 Q 831 748 788 776 Q 767 788 689 766 Q 574 744 458 720 C 429 714 449 678 477 688 Q 476 689 478 689 Q 518 702 578 713 L 612 719 Q 732 747 749 731 Q 762 715 758 699 Q 731 558 711 538 C 696 513 696 513 701 506 Z",
+            "M 636 607 Q 667 616 697 620 Q 719 626 709 637 Q 699 650 674 653 Q 658 654 636 647 L 587 630 Q 557 620 530 609 Q 514 605 534 591 L 588 596 L 636 607 Z",
+            "M 636 499 Q 664 503 701 506 C 731 508 735 520 711 538 Q 696 553 660 544 Q 647 541 636 538 L 588 527 Q 542 518 502 511 C 472 506 472 477 502 479 Q 506 479 512 480 Q 540 487 588 493 L 636 499 Z",
+            "M 635 362 Q 720 375 854 378 Q 909 378 916 387 Q 920 399 905 411 Q 857 445 821 437 Q 751 421 635 399 L 587 391 Q 494 378 391 361 Q 372 358 386 343 Q 399 330 417 326 Q 436 322 451 326 Q 499 341 555 350 L 635 362 Z",
+            "M 634 361 Q 634 362 635 362 L 635 399 Q 635 448 636 499 L 636 538 Q 636 562 637 586 Q 636 598 636 607 L 636 647 Q 637 678 640 686 Q 643 698 634 705 Q 627 712 612 719 C 586 735 569 742 578 713 Q 585 700 587 673 Q 587 652 587 630 L 588 596 Q 588 562 588 527 L 588 493 Q 588 444 587 391 L 585 306 Q 585 126 573 42 Q 570 0 595 -33 Q 607 -48 617 -30 Q 641 18 635 105 Q 635 132 634 318 L 634 361 Z",
+            "M 555 350 Q 524 242 317 95 Q 302 83 317 82 Q 348 79 442 141 Q 481 171 534 232 Q 565 272 585 306 C 620 364 569 392 555 350 Z",
+            "M 634 318 Q 700 221 783 117 Q 801 98 830 98 Q 930 101 961 106 Q 971 107 972 113 Q 973 117 960 125 Q 818 185 739 258 Q 688 304 634 361 C 613 383 617 343 634 318 Z"
+      ]
+};
+
+    const SCORE_RULES = {
+      correct: 1,
+      wrong: -1,
+      hintPenalty: 1
+    };
+
+    const DEFAULT_GROUP_COUNT = 4;
+    const DEFAULT_ROUNDS_PER_GROUP = 2;
+    const SOLO_LEVEL_COUNT = 6;
+
+    const SPEECH_SETTINGS = {
+      lang: "zh-CN",
+      rate: 0.78,
+      pitch: 1,
+      volume: 1
+    };
+
+    const PIECE_COLORS = [
+      ["#20bdc5", "#0b848c"],
+      ["#ffd56d", "#c7932c"],
+      ["#ffad52", "#bf7224"],
+      ["#ff7860", "#b94c3c"]
+    ];
+
+    const state = {
+      mode: "solo",
+      selectedHsk: "all",
+      questions: [],
+      currentIndex: 0,
+      currentChar: null,
+      placed: new Set(),
+      solved: false,
+      hintLevel: 0,
+      strokeTimer: null,
+      score: 0,
+      attempts: 0,
+      correctDrops: 0,
+      startedAt: null,
+      timerId: null,
+      groups: [],
+      activeGroupIndex: 0,
+      roundsPerGroup: DEFAULT_ROUNDS_PER_GROUP
+    };
+
+    const $ = (selector) => document.querySelector(selector);
+    const $$ = (selector) => Array.from(document.querySelectorAll(selector));
+
+    const screens = {
+      startScreen: $("#startScreen"),
+      modeScreen: $("#modeScreen"),
+      hskScreen: $("#hskScreen"),
+      setupScreen: $("#setupScreen"),
+      gameScreen: $("#gameScreen"),
+      resultScreen: $("#resultScreen"),
+      leaderboardScreen: $("#leaderboardScreen")
+    };
+
+    function showScreen(id) {
+      Object.values(screens).forEach((screen) => screen.classList.remove("active"));
+      screens[id].classList.add("active");
+    }
+
+    function shuffle(array) {
+      return [...array].sort(() => Math.random() - .5);
+    }
+
+    function formatTime(ms) {
+      const total = Math.max(0, Math.floor(ms / 1000));
+      const minutes = String(Math.floor(total / 60)).padStart(2, "0");
+      const seconds = String(total % 60).padStart(2, "0");
+      return `${minutes}:${seconds}`;
+    }
+
+    function questionsForSelection() {
+      const filtered = state.selectedHsk === "all"
+        ? CHARACTER_BANK
+        : CHARACTER_BANK.filter((item) => item.hsk === Number(state.selectedHsk));
+      return filtered.length ? filtered : CHARACTER_BANK;
+    }
+
+    function buildHskButtons() {
+      const hskSet = [...new Set(CHARACTER_BANK.map((item) => item.hsk))].sort((a, b) => a - b);
+      const container = $("#hskButtons");
+      container.innerHTML = "";
+      [{ label: "全部", value: "all", count: CHARACTER_BANK.length }, ...hskSet.map((hsk) => ({
+        label: `HSK ${hsk}`,
+        value: hsk,
+        count: CHARACTER_BANK.filter((item) => item.hsk === hsk).length
+      }))].forEach((entry) => {
+        const button = document.createElement("button");
+        button.className = "hsk-button";
+        button.innerHTML = `${entry.label}<small>${entry.count} 个汉字</small>`;
+        button.addEventListener("click", () => {
+          state.selectedHsk = entry.value;
+          if (state.mode === "battle") {
+            showScreen("setupScreen");
+          } else {
+            startSolo();
+          }
+        });
+        container.appendChild(button);
+      });
+    }
+
+    function buildSetupOptions() {
+      const groupSelect = $("#groupCountSelect");
+      const roundSelect = $("#roundsSelect");
+      groupSelect.innerHTML = "";
+      roundSelect.innerHTML = "";
+      for (let i = 2; i <= 6; i += 1) {
+        groupSelect.add(new Option(`${i} 组`, i, i === DEFAULT_GROUP_COUNT, i === DEFAULT_GROUP_COUNT));
+      }
+      for (let i = 1; i <= 5; i += 1) {
+        roundSelect.add(new Option(`${i} 题`, i, i === DEFAULT_ROUNDS_PER_GROUP, i === DEFAULT_ROUNDS_PER_GROUP));
+      }
+    }
+
+    function startSolo() {
+      state.mode = "solo";
+      const pool = shuffle(questionsForSelection());
+      state.questions = Array.from({ length: SOLO_LEVEL_COUNT }, (_, index) => pool[index % pool.length]);
+      state.currentIndex = 0;
+      state.score = 0;
+      state.attempts = 0;
+      state.correctDrops = 0;
+      state.groups = [{ name: "学生", score: 0 }];
+      state.activeGroupIndex = 0;
+      startTimer();
+      loadQuestion(0);
+      showScreen("gameScreen");
+    }
+
+    function startBattle() {
+      const groupCount = Number($("#groupCountSelect").value);
+      state.roundsPerGroup = Number($("#roundsSelect").value);
+      state.groups = Array.from({ length: groupCount }, (_, index) => ({ name: `${index + 1}组`, score: 0 }));
+      const totalQuestions = groupCount * state.roundsPerGroup;
+      const pool = shuffle(questionsForSelection());
+      state.questions = Array.from({ length: totalQuestions }, (_, index) => pool[index % pool.length]);
+      state.mode = "battle";
+      state.currentIndex = 0;
+      state.score = 0;
+      state.attempts = 0;
+      state.correctDrops = 0;
+      state.activeGroupIndex = 0;
+      startTimer();
+      loadQuestion(0);
+      showScreen("gameScreen");
+    }
+
+    function startDemo() {
+      state.mode = "battle";
+      state.selectedHsk = "all";
+      state.groups = Array.from({ length: 4 }, (_, index) => ({ name: `${index + 1}组`, score: 0 }));
+      state.questions = shuffle(CHARACTER_BANK).slice(0, 4);
+      state.currentIndex = 0;
+      state.score = 0;
+      state.attempts = 0;
+      state.correctDrops = 0;
+      state.activeGroupIndex = 0;
+      startTimer();
+      loadQuestion(0);
+      showScreen("gameScreen");
+    }
+
+    function startTimer() {
+      clearInterval(state.timerId);
+      state.startedAt = Date.now();
+      state.timerId = setInterval(updateTimer, 400);
+      updateTimer();
+    }
+
+    function updateTimer() {
+      $("#timerPill").textContent = formatTime(Date.now() - state.startedAt);
+    }
+
+    function createPieces(item) {
+      return [0, 1, 2, 3].map((quadrant, index) => ({
+        id: `${item.char}-${Date.now()}-${quadrant}`,
+        quadrant,
+        label: `碎片${index + 1}`
+      }));
+    }
+
+    function loadQuestion(index) {
+      state.currentIndex = index;
+      state.currentChar = state.questions[index];
+      state.placed = new Set();
+      state.solved = false;
+      state.hintLevel = 0;
+      clearStrokeDemo();
+      const item = state.currentChar;
+
+      hideAnswerInfo();
+      $("#metaHsk").textContent = item.hsk;
+      $("#metaDifficulty").textContent = item.difficulty;
+      $("#refChar").textContent = "?";
+      $("#refChar").classList.add("hidden-answer");
+      $("#outlineChar").textContent = item.char;
+      $("#roundTitle").textContent = `第 ${index + 1} 题：拖动碎片到正确位置`;
+      $("#roundSub").textContent = "拖到正确位置即可得分";
+      $("#hintPanel").textContent = "需要线索时点击“显示提示”，每点一次扣 1 分。";
+      $("#dropBoard").classList.remove("show-outline", "solved");
+      $("#strokeBtn").disabled = true;
+      $("#strokeBtn").title = "拼出完整汉字后才能显示笔顺";
+      $("#modePill").textContent = state.mode === "solo" ? "单人闯关" : "小组对战";
+      $("#hskPill").textContent = state.selectedHsk === "all" ? "全部 HSK" : `HSK ${state.selectedHsk}`;
+
+      $$(".slot").forEach((slot) => {
+        slot.innerHTML = "";
+        slot.classList.remove("over");
+      });
+
+      renderPieces(shuffle(createPieces(item)));
+      renderScoreboard();
+      updateStats();
+    }
+
+    function hideAnswerInfo() {
+      $("#targetChar").textContent = "?";
+      $("#targetChar").classList.add("hidden-answer");
+      $("#targetPinyin").textContent = "点击提示获取线索";
+      $("#targetMeaning").textContent = "完成拼图前隐藏答案";
+    }
+
+    function revealAnswerInfo(reason = "hint") {
+      const item = state.currentChar;
+      $("#targetChar").textContent = item.char;
+      $("#targetChar").classList.remove("hidden-answer");
+      $("#targetPinyin").textContent = item.pinyin;
+      $("#targetMeaning").textContent = `${item.meaning} / ${item.cnMeaning}`;
+      $("#refChar").textContent = item.char;
+      $("#refChar").classList.remove("hidden-answer");
+      if (reason === "solved") {
+        $("#roundTitle").textContent = `第 ${state.currentIndex + 1} 题：完成`;
+      }
+    }
+
+    function renderPieces(pieces) {
+      const tray = $("#piecesTray");
+      tray.innerHTML = '<div class="tray-title">碎片区</div>';
+      pieces.forEach((piece, index) => {
+        tray.appendChild(makePieceElement(piece, index));
+      });
+    }
+
+    function makePieceElement(piece, colorIndex) {
+      const [bg, border] = PIECE_COLORS[colorIndex % PIECE_COLORS.length];
+      const element = document.createElement("div");
+      element.className = `piece ${piece.quadrant % 2 ? "cut" : ""}`;
+      element.draggable = true;
+      element.dataset.q = piece.quadrant;
+      element.dataset.piece = piece.quadrant;
+      element.style.setProperty("--piece-bg", bg);
+      element.style.setProperty("--piece-border", border);
+      const viewBox = getPieceViewBox(piece.quadrant);
+      element.innerHTML = `
+        <div class="piece-window">
+          <svg class="piece-svg" viewBox="${viewBox}" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+            <rect x="0" y="0" width="200" height="200" fill="transparent"></rect>
+            <text class="piece-glyph" x="100" y="150" text-anchor="middle">${state.currentChar.char}</text>
+          </svg>
+        </div>
+        <div class="piece-label">${piece.label}</div>
+      `;
+      element.addEventListener("dragstart", (event) => {
+        event.dataTransfer.setData("text/plain", piece.quadrant);
+        event.dataTransfer.effectAllowed = "move";
+      });
+      addTouchDrag(element);
+      return element;
+    }
+
+    function getPieceViewBox(quadrant) {
+      const x = quadrant % 2 === 0 ? 0 : 100;
+      const y = quadrant < 2 ? 0 : 100;
+      return `${x} ${y} 100 100`;
+    }
+
+    function renderScoreboard() {
+      const board = $("#scoreboard");
+      board.innerHTML = "";
+      state.groups.forEach((group, index) => {
+        const chip = document.createElement("div");
+        chip.className = `score-chip ${index === state.activeGroupIndex ? "active" : ""}`;
+        chip.innerHTML = `<span>${group.name}</span><b>${group.score}</b>`;
+        board.appendChild(chip);
+      });
+      $("#turnLabel").textContent = state.groups[state.activeGroupIndex]?.name || "学生";
+      const total = state.questions.length;
+      $("#progressBox").textContent = `进度 ${state.currentIndex + 1} / ${total} · 已完成 ${state.placed.size} / 4 块`;
+    }
+
+    function updateStats() {
+      const accuracy = state.attempts ? Math.round((state.correctDrops / state.attempts) * 100) : 100;
+      $("#accuracyPill").textContent = `正确率 ${accuracy}%`;
+      renderScoreboard();
+    }
+
+    function handleDrop(pieceEl, slot) {
+      if (!pieceEl || !slot || pieceEl.classList.contains("placed")) return;
+      const pieceIndex = Number(pieceEl.dataset.piece);
+      const slotIndex = Number(slot.dataset.slot);
+      state.attempts += 1;
+      if (pieceIndex === slotIndex) {
+        state.correctDrops += 1;
+        state.placed.add(pieceIndex);
+        applyScore(SCORE_RULES.correct);
+        const placed = pieceEl.cloneNode(true);
+        placed.classList.add("placed");
+        placed.draggable = false;
+        slot.innerHTML = "";
+        slot.appendChild(placed);
+        pieceEl.remove();
+        showFeedback(`正确！+${SCORE_RULES.correct}`, true);
+        if (state.placed.size === 4) {
+          markQuestionSolved();
+        }
+      } else {
+        applyScore(SCORE_RULES.wrong);
+        showFeedback(`再试一次！${SCORE_RULES.wrong}`, false);
+      }
+      updateStats();
+    }
+
+    function markQuestionSolved() {
+      state.solved = true;
+      revealAnswerInfo("solved");
+      $("#dropBoard").classList.add("solved");
+      $("#roundSub").textContent = "已拼出完整汉字，可以查看笔顺或进入下一题";
+      $("#strokeBtn").disabled = false;
+      $("#strokeBtn").title = "";
+      showFeedback("拼好了！", true);
+      updateStats();
+    }
+
+    function applyScore(delta) {
+      const group = state.groups[state.activeGroupIndex];
+      if (group) group.score += delta;
+      state.score += delta;
+    }
+
+    function showFeedback(message, isGood) {
+      const feedback = $("#feedback");
+      feedback.textContent = message;
+      feedback.classList.toggle("bad", !isGood);
+      feedback.classList.remove("show");
+      void feedback.offsetWidth;
+      feedback.classList.add("show");
+    }
+
+    function nextQuestion() {
+      clearStrokeDemo();
+      if (state.mode === "battle") {
+        state.activeGroupIndex = (state.activeGroupIndex + 1) % state.groups.length;
+      }
+      if (state.currentIndex >= state.questions.length - 1) {
+        finishGame();
+        return;
+      }
+      loadQuestion(state.currentIndex + 1);
+    }
+
+    function resetQuestion() {
+      loadQuestion(state.currentIndex);
+    }
+
+    function finishGame() {
+      clearStrokeDemo();
+      clearInterval(state.timerId);
+      if (state.mode === "battle") {
+        showLeaderboard();
+      } else {
+        showResult();
+      }
+    }
+
+    function showResult() {
+      const elapsed = Date.now() - state.startedAt;
+      const accuracy = state.attempts ? Math.round((state.correctDrops / state.attempts) * 100) : 100;
+      const stars = accuracy >= 90 && elapsed < 180000 ? 3 : accuracy >= 70 ? 2 : 1;
+      $("#resultTime").textContent = formatTime(elapsed);
+      $("#resultAccuracy").textContent = `${accuracy}%`;
+      $("#resultScore").textContent = state.groups[0]?.score ?? state.score;
+      $("#stars").textContent = "★".repeat(stars) + "☆".repeat(3 - stars);
+      showScreen("resultScreen");
+    }
+
+    function showLeaderboard() {
+      const list = $("#leaderList");
+      const sorted = [...state.groups].sort((a, b) => b.score - a.score);
+      list.innerHTML = "";
+      sorted.forEach((group, index) => {
+        const row = document.createElement("div");
+        row.className = "rank-row";
+        row.innerHTML = `<span>${index + 1}</span><span>${group.name}</span><span>${group.score} 分</span>`;
+        list.appendChild(row);
+      });
+      showScreen("leaderboardScreen");
+    }
+
+    function speakCurrent() {
+      if (!("speechSynthesis" in window)) {
+        showFeedback("本浏览器暂不支持发音", false);
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const text = `${state.currentChar.pinyin}，${state.currentChar.char}`;
+      const utterance = new SpeechSynthesisUtterance(text);
+      Object.assign(utterance, SPEECH_SETTINGS);
+      window.speechSynthesis.speak(utterance);
+    }
+
+    function startReadPractice() {
+      const prompt = state.solved || state.hintLevel > 0
+        ? `跟读：请全班一起读三遍 “${state.currentChar.pinyin}，${state.currentChar.char}”。`
+        : "跟读：请先听老师或电脑发音，学生跟读。需要看文字线索请点击“显示提示”。";
+      $("#hintPanel").textContent = `${prompt} 语音识别接口可在 startReadPractice() 中接入。`;
+      showFeedback("请跟读！", true);
+    }
+
+    function showStrokeOrder() {
+      if (!state.solved) {
+        showFeedback("拼完后再看笔顺", false);
+        $("#hintPanel").textContent = "笔顺演示会在完整汉字拼出以后开放。";
+        return;
+      }
+      startStrokeDemo();
+    }
+
+    function showHint() {
+      state.hintLevel += 1;
+      const item = state.currentChar;
+      if (!state.solved && SCORE_RULES.hintPenalty) {
+        applyScore(-Math.abs(SCORE_RULES.hintPenalty));
+        showFeedback(`提示 -${Math.abs(SCORE_RULES.hintPenalty)}`, false);
+      }
+      if (state.hintLevel === 1) {
+        revealAnswerInfo("hint");
+        $("#hintPanel").textContent = `答案提示：${item.char}，${item.pinyin}，${item.meaning} / ${item.cnMeaning}`;
+      } else if (state.hintLevel === 2) {
+        $("#hintPanel").textContent = `偏旁提示：${item.radical}`;
+      } else if (state.hintLevel === 3) {
+        $("#hintPanel").innerHTML = `部件提示：${item.components.join("；")}`;
+      } else {
+        $("#dropBoard").classList.add("show-outline");
+        $("#hintPanel").textContent = "轮廓提示已显示。继续观察田字格中的位置关系。";
+      }
+      updateStats();
+    }
+
+    function showAnswer() {
+      revealAnswerInfo("hint");
+      $("#dropBoard").classList.add("show-outline");
+      $("#hintPanel").textContent = `教师答案提示：${state.currentChar.char}，${state.currentChar.pinyin}，${state.currentChar.cnMeaning}`;
+    }
+
+    function parseStrokeOrder(item = state.currentChar) {
+      return String(item.strokeOrder || "")
+        .split(/[、，,]/)
+        .map((stroke) => stroke.trim())
+        .filter(Boolean);
+    }
+
+    function startStrokeDemo() {
+      const strokes = parseStrokeOrder();
+      const paths = getStrokePaths();
+      if (!strokes.length && !paths.length) {
+        $("#hintPanel").textContent = "当前题库还没有填写笔顺数据。请在 CHARACTER_BANK 的 strokeOrder 或 strokePaths 中添加。";
+        return;
+      }
+      $("#strokeOverlay").classList.add("active");
+      $("#strokeOverlay").setAttribute("aria-hidden", "false");
+      let index = 0;
+      renderStrokeFrame(strokes, paths, index);
+      clearInterval(state.strokeTimer);
+      state.strokeTimer = setInterval(() => {
+        index += 1;
+        const total = Math.max(strokes.length, paths.length);
+        if (index >= total) {
+          clearInterval(state.strokeTimer);
+          state.strokeTimer = null;
+          return;
+        }
+        renderStrokeFrame(strokes, paths, index);
+      }, 820);
+    }
+
+    function clearStrokeDemo() {
+      clearInterval(state.strokeTimer);
+      state.strokeTimer = null;
+      $("#strokeOverlay")?.classList.remove("active");
+      $("#strokeOverlay")?.setAttribute("aria-hidden", "true");
+    }
+
+    function getStrokePaths() {
+      return state.currentChar.strokePaths || REAL_STROKE_DATA[state.currentChar.char] || [];
+    }
+
+    function renderStrokeFrame(strokes, paths, activeIndex) {
+      if (paths.length) {
+        renderRealStrokeFrame(strokes, paths, activeIndex);
+        return;
+      }
+      const total = strokes.length;
+      $("#strokeStepLabel").textContent = `第 ${activeIndex + 1} 笔 / ${total}`;
+      $("#strokeNameLabel").textContent = strokes[activeIndex];
+      const previous = strokes
+        .slice(0, activeIndex)
+        .map((stroke, index) => strokeSvg(stroke, index, total, "#8a1f1a", 8, .48))
+        .join("");
+      const current = strokeSvg(strokes[activeIndex], activeIndex, total, "#ff3b30", 13, 1);
+      $("#strokeCanvas").setAttribute("viewBox", "0 0 220 220");
+      $("#strokeCanvas").innerHTML = `
+        <rect x="0" y="0" width="220" height="220" fill="#000"></rect>
+        <line x1="110" y1="12" x2="110" y2="208" stroke="#222" stroke-width="2"></line>
+        <line x1="12" y1="110" x2="208" y2="110" stroke="#222" stroke-width="2"></line>
+        <line x1="24" y1="24" x2="196" y2="196" stroke="#191919" stroke-width="2"></line>
+        <line x1="196" y1="24" x2="24" y2="196" stroke="#191919" stroke-width="2"></line>
+        <text x="110" y="145" text-anchor="middle"
+          font-size="150" font-family="STKaiti, KaiTi, serif"
+          fill="#202020">${state.currentChar.char}</text>
+        ${previous}
+        ${current}
+        <text x="110" y="205" text-anchor="middle"
+          font-size="18" font-family="sans-serif" fill="#ff7068">当前：${strokes[activeIndex]}</text>
+      `;
+    }
+
+    function renderRealStrokeFrame(strokes, paths, activeIndex) {
+      const total = paths.length;
+      const currentName = strokes[activeIndex] || `第 ${activeIndex + 1} 笔`;
+      $("#strokeStepLabel").textContent = `第 ${activeIndex + 1} 笔 / ${total}`;
+      $("#strokeNameLabel").textContent = currentName;
+      const base = paths
+        .map((path) => `<path d="${path}" fill="#222" opacity=".58"></path>`)
+        .join("");
+      const previous = paths
+        .slice(0, activeIndex)
+        .map((path) => `<path d="${path}" fill="#8a1f1a" opacity=".72"></path>`)
+        .join("");
+      const current = paths[activeIndex]
+        ? `<path class="active-real-stroke" d="${paths[activeIndex]}" fill="#ff3028"></path>`
+        : "";
+      $("#strokeCanvas").setAttribute("viewBox", "0 0 1024 1024");
+      $("#strokeCanvas").innerHTML = `
+        <rect x="0" y="0" width="1024" height="1024" fill="#000"></rect>
+        <line x1="512" y1="50" x2="512" y2="974" stroke="#222" stroke-width="8"></line>
+        <line x1="50" y1="512" x2="974" y2="512" stroke="#222" stroke-width="8"></line>
+        <line x1="94" y1="94" x2="930" y2="930" stroke="#191919" stroke-width="8"></line>
+        <line x1="930" y1="94" x2="94" y2="930" stroke="#191919" stroke-width="8"></line>
+        <g transform="scale(1, -1) translate(0, -900)">
+          ${base}
+          ${previous}
+          ${current}
+        </g>
+        <text x="512" y="982" text-anchor="middle"
+          font-size="64" font-family="sans-serif" fill="#ff7068">当前：${currentName}</text>
+      `;
+    }
+
+    function strokeSvg(stroke, index, total, color, width, opacity) {
+      const row = Math.floor(index / 3);
+      const col = index % 3;
+      const x = 48 + col * 52;
+      const y = 54 + row * Math.max(26, 104 / Math.max(1, Math.ceil(total / 3)));
+      const common = `stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="${opacity}"`;
+      if (stroke.includes("横折")) return `<path d="M ${x - 24} ${y} H ${x + 22} V ${y + 38}" ${common}></path>`;
+      if (stroke.includes("竖钩")) return `<path d="M ${x} ${y - 24} V ${y + 30} Q ${x - 2} ${y + 44} ${x - 18} ${y + 38}" ${common}></path>`;
+      if (stroke.includes("横钩")) return `<path d="M ${x - 28} ${y} H ${x + 22} Q ${x + 32} ${y + 2} ${x + 18} ${y + 16}" ${common}></path>`;
+      if (stroke.includes("横撇")) return `<path d="M ${x - 25} ${y - 6} H ${x + 18} L ${x - 10} ${y + 34}" ${common}></path>`;
+      if (stroke.includes("撇点")) return `<path d="M ${x + 18} ${y - 22} L ${x - 16} ${y + 25} M ${x - 4} ${y + 10} L ${x + 24} ${y + 33}" ${common}></path>`;
+      if (stroke.includes("点")) return `<path d="M ${x - 3} ${y - 8} Q ${x + 8} ${y + 8} ${x - 6} ${y + 18}" ${common}></path>`;
+      if (stroke.includes("撇")) return `<path d="M ${x + 24} ${y - 26} Q ${x + 2} ${y + 6} ${x - 28} ${y + 36}" ${common}></path>`;
+      if (stroke.includes("捺")) return `<path d="M ${x - 22} ${y - 24} Q ${x + 4} ${y + 16} ${x + 32} ${y + 36}" ${common}></path>`;
+      if (stroke.includes("竖")) return `<path d="M ${x} ${y - 30} V ${y + 36}" ${common}></path>`;
+      return `<path d="M ${x - 32} ${y} H ${x + 32}" ${common}></path>`;
+    }
+
+    function addTouchDrag(element) {
+      let ghost = null;
+      let source = null;
+
+      element.addEventListener("pointerdown", (event) => {
+        if (event.pointerType === "mouse" || element.classList.contains("placed")) return;
+        source = element;
+        ghost = element.cloneNode(true);
+        ghost.classList.add("drag-ghost");
+        document.body.appendChild(ghost);
+        moveGhost(event.clientX, event.clientY);
+        element.classList.add("hidden");
+        element.setPointerCapture(event.pointerId);
+      });
+
+      element.addEventListener("pointermove", (event) => {
+        if (!ghost) return;
+        moveGhost(event.clientX, event.clientY);
+        const over = document.elementFromPoint(event.clientX, event.clientY)?.closest(".slot");
+        $$(".slot").forEach((slot) => slot.classList.toggle("over", slot === over));
+      });
+
+      element.addEventListener("pointerup", (event) => {
+        if (!ghost) return;
+        const slot = document.elementFromPoint(event.clientX, event.clientY)?.closest(".slot");
+        ghost.remove();
+        ghost = null;
+        $$(".slot").forEach((item) => item.classList.remove("over"));
+        source.classList.remove("hidden");
+        if (slot) handleDrop(source, slot);
+        source = null;
+      });
+    }
+
+    function moveGhost(x, y) {
+      const ghost = $(".drag-ghost");
+      if (ghost) {
+        ghost.style.left = `${x}px`;
+        ghost.style.top = `${y}px`;
+      }
+    }
+
+    function wireEvents() {
+      $$("[data-go]").forEach((button) => {
+        button.addEventListener("click", () => showScreen(button.dataset.go));
+      });
+
+      $$("[data-mode]").forEach((button) => {
+        button.addEventListener("click", () => {
+          state.mode = button.dataset.mode;
+          showScreen("hskScreen");
+        });
+      });
+
+      $$(".slot").forEach((slot) => {
+        slot.addEventListener("dragover", (event) => {
+          event.preventDefault();
+          slot.classList.add("over");
+        });
+        slot.addEventListener("dragleave", () => slot.classList.remove("over"));
+        slot.addEventListener("drop", (event) => {
+          event.preventDefault();
+          slot.classList.remove("over");
+          const quadrant = event.dataTransfer.getData("text/plain");
+          const piece = $(`.piece[data-piece="${quadrant}"]:not(.placed)`);
+          handleDrop(piece, slot);
+        });
+      });
+
+      $("#quickDemoBtn").addEventListener("click", startDemo);
+      $("#startBattleBtn").addEventListener("click", startBattle);
+      $("#speakBtn").addEventListener("click", speakCurrent);
+      $("#readBtn").addEventListener("click", startReadPractice);
+      $("#strokeBtn").addEventListener("click", showStrokeOrder);
+      $("#hintBtn").addEventListener("click", showHint);
+      $("#nextBtn").addEventListener("click", nextQuestion);
+      $("#resetBtn").addEventListener("click", resetQuestion);
+      $("#finishBtn").addEventListener("click", finishGame);
+      $("#showAnswerBtn").addEventListener("click", showAnswer);
+      $("#strokeCloseBtn").addEventListener("click", clearStrokeDemo);
+      $("#strokeOverlay").addEventListener("click", (event) => {
+        if (event.target.id === "strokeOverlay") clearStrokeDemo();
+      });
+      $("#playAgainBtn").addEventListener("click", startSolo);
+      $("#newBattleBtn").addEventListener("click", startBattle);
+    }
+
+    buildHskButtons();
+    buildSetupOptions();
+    wireEvents();
+  </script>
+</body>
+</html>
